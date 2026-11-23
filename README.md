@@ -1,69 +1,86 @@
 # Cinit
 
-Cinit is an interactive Bash tool that creates a minimal Hello World C project using either an installed build system or a C compiler directly.
+Cinit is a Bash project generator for a minimal C Hello World application. It detects an installed build system or C compiler, creates the project without overwriting existing files, and can optionally initialize a Git repository.
 
-## Usage
+## Quick start
 
 ```sh
 ./cinit
 ```
 
-You can select a build system or compiler and set the target using command-line options. Git is initialized by default when installed; use `--no-git` to skip it:
+You can provide all choices on the command line:
 
 ```sh
 ./cinit --build-tool cmake --target ./my-project
-./cinit --build-tool make --target .
-./cinit --compiler gcc --target ./my-project
-./cinit --compiler clang --target . --no-git
+./cinit --compiler clang --target ./my-project --no-git
 ```
 
-`--build-tool` accepts an installed build-system ID: `make`, `cmake`, `bazel`, or `meson`. `--compiler` accepts an installed compiler ID from `compilers.conf`, such as `cc`, `gcc`, or `clang`; compiler mode generates direct compile/run instructions without a build-system file. These two options are mutually exclusive. If neither is supplied, Cinit lists all detected build systems and compilers together and prompts you to choose one. `--target` accepts a directory path; relative paths are resolved from the current directory, missing target directories (including missing parent directories) are created automatically, and `.` selects the current directory. Use `--help` to see the options.
+If options are omitted, Cinit lists the detected build systems and compilers, then asks you to choose one and enter a project directory.
 
-When prompted for a target, enter a directory path: relative paths (including `../somewhere`) are resolved from the current directory, and absolute paths are used directly. Enter `.` to select the current directory.
+## Command options
 
-The script checks for supported build systems and compilers and offers the detected options:
+```text
+--build-tool ID   Select an installed build system
+--compiler ID     Compile directly with an installed compiler
+--target PATH     Set the project directory
+--no-git          Skip Git repository initialization
+-h, --help        Show command help
+```
 
-- Make (`make`)
-- CMake (`cmake`)
-- Bazel (`bazel` or `bazelisk`)
-- Meson (`meson`)
+`--build-tool` and `--compiler` are mutually exclusive. Supported IDs are:
 
-Compiler choices are presented alongside build-system choices even when build systems are installed. If no supported build system is installed, available compilers remain selectable. Cinit asks for a project directory path unless `--target` is provided. Enter `.` to create the files in the current directory. The destination must not contain files; the script refuses to overwrite existing content. If no supported build system or C compiler is installed, the script exits with installation guidance.
+- Build systems: `make`, `cmake`, `bazel`, `meson`
+- Compilers: `cc`, `gcc`, `clang`
 
-Generated projects include `src/main.c`, a small `src/hello.c` component with its public header in `include/hello.h`, a `tests/test_hello.c` starter test using standard C `assert`, `.gitignore`, and a `README.md` with instructions for the selected build system:
+The requested tool must be installed and recognized from `build-systems.conf` or `compilers.conf`.
 
-| Selection | Generated files | Example build/run |
-| --- | --- | --- |
-| Make | `Makefile`, `README.md` | `make && ./<executable-name>`; tests: `make test` |
-| CMake | `CMakeLists.txt`, `README.md` | `cmake -S . -B build && cmake --build build && ./build/<executable-name>`; tests: `ctest --test-dir build --output-on-failure` |
-| Bazel | `MODULE.bazel`, `BUILD.bazel`, `README.md` | `bazel run //:<executable-name>`; tests: `bazel test //:hello_test` |
-| Meson | `meson.build`, `README.md` | `meson setup build && meson compile -C build && ./build/<executable-name>`; tests: `meson test -C build` |
-| Compiler (`cc`, `gcc`, or `clang`) | `README.md` | Compile `src/main.c` and `src/hello.c` directly with the selected compiler; the README also includes commands to compile and run the starter test |
+## Project destination
 
-When using a build system, the C compiler is expected to be available separately. In compiler mode, Cinit writes direct compile/run instructions for the selected compiler into the generated README. If Git is not installed, Cinit prints an error message and continues without initializing a repository. Use `--no-git` to skip Git initialization without a message.
-The executable name is derived from the destination directory name, normalized to lowercase letters, digits, and hyphens. For `--target .`, the default executable name is `hello-world`.
-Each generated project includes a `.gitignore` for its executable, common build output, and object files.
+`--target` accepts an absolute or relative path. Relative paths are resolved from the current directory, missing parent directories are created, and `.` selects the current directory. If `--target` is omitted, Cinit prompts for the path.
+
+The destination must be empty or missing; Cinit refuses to overwrite existing files and refuses symbolic-link destinations. Git initialization is enabled by default. Use `--no-git` to skip it, or omit Git from the environment and Cinit will continue after reporting that it could not initialize a repository.
+
+The executable name is derived from the destination directory name: letters are lowercased, unsupported characters become hyphens, and long or leading-numeric names are normalized. `--target .` uses `hello-world`.
+
+## Generated project
+
+Every selection creates the common C source and test layout:
+
+```text
+src/main.c
+src/hello.c
+include/hello.h
+tests/test_hello.c
+.gitignore
+README.md
+```
+
+The starter test uses the standard C `assert` macro. The selected template adds its build configuration and project-specific instructions.
+
+| Selection | Additional files | Build and run | Test |
+| --- | --- | --- | --- |
+| Make | `Makefile` | `make && ./<executable-name>` | `make test` |
+| CMake | `CMakeLists.txt` | `cmake -S . -B build && cmake --build build && ./build/<executable-name>` | `ctest --test-dir build --output-on-failure` |
+| Bazel | `MODULE.bazel`, `BUILD.bazel` | `bazel run //:<executable-name>` | `bazel test //:hello_test` |
+| Meson | `meson.build` | `meson setup build && meson compile -C build && ./build/<executable-name>` | `meson test -C build` |
+| Compiler | None | `<compiler> -std=c11 -Wall -Wextra -Iinclude src/main.c src/hello.c -o <executable-name>` | Compile and run `tests/test_hello.c` with `src/hello.c` |
+
+For build-system selections, the C compiler must be available separately. For compiler selections, Cinit uses `templates/manual/README.md` to generate direct compile and test commands.
+
+## Requirements
+
+At least one supported build system or C compiler must be installed. Cinit exits with installation guidance if none is detected.
 
 ## Smoke test
 
-Run the repository smoke test to verify the generator creates a compiler-based project from the combined interactive choice menu and a Make project when Make is installed, and that they build and pass their starter tests:
+Run the project smoke test with:
 
 ```sh
 bash tests/smoke.sh
 ```
 
-The test creates a temporary compiler project from a combined menu in an isolated `PATH` containing only Make (when available) and a C compiler. It verifies both kinds are shown as peer choices, runs the compiler-based starter test, and also builds and tests a Make project when Make is installed.
+It verifies build-system and compiler selection, generated files, executable output, and starter tests. Environment-dependent Make and C compiler checks are skipped when the corresponding tools are unavailable.
 
-## Adding a build system
+## Contributing
 
-Build-system options are listed in `build-systems.conf` as tab-separated fields:
-
-```text
-id<TAB>display name<TAB>command candidates separated by |
-```
-
-Add one registry row with a unique ID, a user-facing label, and one or more executable names to detect. Then add a directory at `templates/<id>/` containing build and test configuration plus a `README.md` with build/run/test instructions to copy into the generated project. The common files and folders in `templates/common/` are copied for every option. Keep template names as the filenames you want users to receive.
-
-## Adding a compiler
-
-Compiler choices are listed in `compilers.conf`, using the same tab-separated format as `build-systems.conf`. Add a unique compiler ID, a user-facing label, and one or more executable candidates. Compiler choices use `templates/manual/README.md` to generate direct compile/run instructions.
+To add a build system or compiler, see [CONTRIBUTING.md](CONTRIBUTING.md).
