@@ -278,12 +278,17 @@ else
     executable_name="${executable_name:0:64}"
   fi
 fi
+project_name="$executable_name"
 
 cp -R -- "$TEMPLATE_ROOT/common/src" "$TEMPLATE_ROOT/common/include" "$TEMPLATE_ROOT/common/tests" "$destination/"
 sed "s/@EXECUTABLE_NAME@/$executable_name/g" "$TEMPLATE_ROOT/common/.gitignore" > "$destination/.gitignore"
 for template in "$template_dir"/*; do
   [[ -f "$template" ]] || continue
-  sed -e "s/@EXECUTABLE_NAME@/$executable_name/g" -e "s/@COMPILER_NAME@/$compiler_name/g" "$template" > "$destination/$(basename -- "$template")"
+  sed \
+    -e "s/@EXECUTABLE_NAME@/$executable_name/g" \
+    -e "s/@PROJECT_NAME@/$project_name/g" \
+    -e "s/@COMPILER_NAME@/$compiler_name/g" \
+    "$template" > "$destination/$(basename -- "$template")"
 done
 
 if [[ "$initialize_git" == true ]]; then

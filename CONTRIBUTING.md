@@ -15,6 +15,7 @@ templates/manual/        Direct-compiler instructions
 The files in `templates/common/` are copied for every selection. Template filenames become generated filenames. Cinit replaces these placeholders in template files:
 
 - `@EXECUTABLE_NAME@` - generated executable name
+- `@PROJECT_NAME@` - generated project name
 - `@COMPILER_NAME@` - detected compiler executable
 
 ## Add a build system

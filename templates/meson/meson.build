@@ -1,4 +1,4 @@
-project('hello-world', 'c', default_options : ['c_std=c11', 'warning_level=3'])
+project('@PROJECT_NAME@', 'c', default_options : ['c_std=c11', 'warning_level=3'])
 
 hello = static_library(
   'hello',

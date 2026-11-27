@@ -35,6 +35,35 @@ if [[ "$status" -ne 2 ]] || ! grep -Fq 'Error: choose either --build-tool or --c
   exit 1
 fi
 
+template_tool_bin="$work_dir/template-tools"
+mkdir -p -- "$template_tool_bin"
+for build_tool in cmake bazel meson; do
+  ln -s -- "$(command -v basename)" "$template_tool_bin/$build_tool"
+done
+for build_tool in cmake bazel meson; do
+  metadata_project="$work_dir/metadata-$build_tool-project"
+  PATH="$template_tool_bin:$PATH" "$script_path" \
+    --build-tool "$build_tool" --target "$metadata_project" --no-git >/dev/null
+  case "$build_tool" in
+    cmake)
+      metadata_file="$metadata_project/CMakeLists.txt"
+      expected_metadata="project(metadata-$build_tool-project C)"
+      ;;
+    bazel)
+      metadata_file="$metadata_project/MODULE.bazel"
+      expected_metadata="module(name = \"metadata-$build_tool-project\")"
+      ;;
+    meson)
+      metadata_file="$metadata_project/meson.build"
+      expected_metadata="project('metadata-$build_tool-project',"
+      ;;
+  esac
+  if ! grep -Fq "$expected_metadata" "$metadata_file"; then
+    printf 'Smoke test failed: %s project metadata was not substituted as expected.\n' "$build_tool" >&2
+    exit 1
+  fi
+done
+
 if command -v make >/dev/null 2>&1; then
   "$script_path" --build-tool make --target "$project_dir" --no-git >/dev/null
 
