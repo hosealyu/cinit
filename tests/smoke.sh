@@ -66,6 +66,84 @@ else
   printf 'Skipping Make-specific smoke checks: make is not installed.\n'
 fi
 
+if command -v cmake >/dev/null 2>&1; then
+  cmake_project="$work_dir/cmake-project"
+  "$script_path" --build-tool cmake --target "$cmake_project" --no-git >/dev/null
+  if [[ ! -f "$cmake_project/CMakeLists.txt" || ! -f "$cmake_project/README.md" ]]; then
+    printf 'Smoke test failed: CMake project files were not generated as expected.\n' >&2
+    exit 1
+  fi
+
+  (
+    cd -- "$cmake_project"
+    cmake -S . -B build >/dev/null
+    cmake --build build >/dev/null
+    "./build/$(basename -- "$cmake_project")" > "$work_dir/cmake-output.txt"
+    ctest --test-dir build --output-on-failure >/dev/null
+  )
+
+  if ! grep -Fq 'Hello, world!' "$work_dir/cmake-output.txt"; then
+    printf 'Smoke test failed: generated CMake executable did not print the expected greeting.\n' >&2
+    exit 1
+  fi
+else
+  printf 'Skipping CMake-specific smoke checks: cmake is not installed.\n'
+fi
+
+bazel_command=""
+if command -v bazel >/dev/null 2>&1; then
+  bazel_command="$(command -v bazel)"
+elif command -v bazelisk >/dev/null 2>&1; then
+  bazel_command="$(command -v bazelisk)"
+fi
+if [[ -n "$bazel_command" ]]; then
+  bazel_project="$work_dir/bazel-project"
+  "$script_path" --build-tool bazel --target "$bazel_project" --no-git >/dev/null
+  if [[ ! -f "$bazel_project/BUILD.bazel" ||
+        ! -f "$bazel_project/MODULE.bazel" ||
+        ! -f "$bazel_project/README.md" ]]; then
+    printf 'Smoke test failed: Bazel project files were not generated as expected.\n' >&2
+    exit 1
+  fi
+
+  (
+    cd -- "$bazel_project"
+    "$bazel_command" run "//:$(basename -- "$bazel_project")" > "$work_dir/bazel-output.txt"
+    "$bazel_command" test //:hello_test >/dev/null
+  )
+
+  if ! grep -Fq 'Hello, world!' "$work_dir/bazel-output.txt"; then
+    printf 'Smoke test failed: generated Bazel executable did not print the expected greeting.\n' >&2
+    exit 1
+  fi
+else
+  printf 'Skipping Bazel-specific smoke checks: neither bazel nor bazelisk is installed.\n'
+fi
+
+if command -v meson >/dev/null 2>&1; then
+  meson_project="$work_dir/meson-project"
+  "$script_path" --build-tool meson --target "$meson_project" --no-git >/dev/null
+  if [[ ! -f "$meson_project/meson.build" || ! -f "$meson_project/README.md" ]]; then
+    printf 'Smoke test failed: Meson project files were not generated as expected.\n' >&2
+    exit 1
+  fi
+
+  (
+    cd -- "$meson_project"
+    meson setup build >/dev/null
+    meson compile -C build >/dev/null
+    "./build/$(basename -- "$meson_project")" > "$work_dir/meson-output.txt"
+    meson test -C build >/dev/null
+  )
+
+  if ! grep -Fq 'Hello, world!' "$work_dir/meson-output.txt"; then
+    printf 'Smoke test failed: generated Meson executable did not print the expected greeting.\n' >&2
+    exit 1
+  fi
+else
+  printf 'Skipping Meson-specific smoke checks: meson is not installed.\n'
+fi
+
 choice_bin="$work_dir/choice-tools"
 mkdir -p -- "$choice_bin"
 for utility in bash basename cp dirname mkdir sed tr; do
